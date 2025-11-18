@@ -7,6 +7,8 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Modal,
+  Pressable,
   StatusBar,
   StyleSheet,
   Text,
@@ -63,6 +65,7 @@ function App() {
   // --- Estados para os controles da Top Bar ---
   const [key, setKey] = useState('C');
   const [mode, setMode] = useState('major'); // 'major' ou 'minor'
+  const [isKeyPickerVisible, setKeyPickerVisible] = useState(false);
 
   const backgroundStyle = {
     backgroundColor: isDarkMode ? '#4A4A4A' : '#F3F3F3',
@@ -234,6 +237,9 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
     }
   };
 
+  // Lista de todas as notas para o seletor de tonalidade
+  const chromaticKeys = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
   return (
     <SafeAreaProvider>
       <SafeAreaView style={backgroundStyle}>
@@ -242,12 +248,7 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
           <View style={styles.topBarRow}>
             <TouchableOpacity
               style={styles.controlButton}
-              onPress={() => {
-                // Lógica para abrir um menu de tonalidades (ex: Modal ou Picker)
-                const newKey = key === 'C' ? 'G' : 'C'; // Exemplo simples de troca
-                setKey(newKey);
-                console.log(`Tonalidade alterada para: ${newKey}`);
-              }}>
+              onPress={() => setKeyPickerVisible(true)}>
               <Text style={styles.controlText}>🎵 Tonalidade: [{key} ▼]</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.controlButton} onPress={() => console.log('Abrir menu de Modo')}>
@@ -301,6 +302,33 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
           mediaPlaybackRequiresUserAction={false}
           style={{ height: 0, width: 0, position: 'absolute' }}
         />
+        {/* Modal para Seleção de Tonalidade */}
+        <Modal
+          animationType="fade"
+          transparent={true}
+          visible={isKeyPickerVisible}
+          onRequestClose={() => {
+            setKeyPickerVisible(!isKeyPickerVisible);
+          }}>
+          <Pressable style={styles.modalOverlay} onPress={() => setKeyPickerVisible(false)}>
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>Escolha a Tonalidade</Text>
+              <View style={styles.keyPickerContainer}>
+                {chromaticKeys.map(k => (
+                  <TouchableOpacity
+                    key={k}
+                    style={styles.keyPickerButton}
+                    onPress={() => {
+                      setKey(k);
+                      setKeyPickerVisible(false);
+                    }}>
+                    <Text style={styles.keyPickerButtonText}>{k}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          </Pressable>
+        </Modal>
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -343,6 +371,51 @@ const styles = StyleSheet.create({
   buttonText: {
     color: 'white',
     fontWeight: 'bold',
+  },
+  // Estilos do Modal
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  modalContent: {
+    margin: 20,
+    backgroundColor: 'white',
+    borderRadius: 20,
+    padding: 35,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 20,
+  },
+  keyPickerContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+  },
+  keyPickerButton: {
+    backgroundColor: '#2196F3',
+    padding: 15,
+    margin: 5,
+    borderRadius: 10,
+    minWidth: 60,
+    alignItems: 'center',
+  },
+  keyPickerButtonText: {
+    color: 'white',
+    fontWeight: 'bold',
+    fontSize: 16,
   },
 });
 
