@@ -5,7 +5,7 @@
  * @format
  */
 
-import React, {useRef} from 'react';
+import React, { useRef } from 'react';
 import {
   StatusBar,
   StyleSheet,
@@ -14,37 +14,9 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
-import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
-import {WebView} from 'react-native-webview';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { WebView } from 'react-native-webview';
 
-
-// Mapeamento de acordes para as frequências de suas notas.
-// Ex: C Maior (C4, E4, G4). Você precisará adicionar todos os acordes aqui.
-const chordFrequencies: {[key: string]: number[]} = {
-  // Tônicas
-  C: [261.63, 329.63, 392.0],
-  C7: [261.63, 329.63, 392.0, 466.16], // C-E-G-Bb
-  C6: [261.63, 329.63, 392.0, 440.0], // C-E-G-A
-  Cm7: [261.63, 311.13, 392.0, 466.16], // C-Eb-G-Bb
-  'C△7': [261.63, 329.63, 392.0, 493.88], // C-E-G-B (Cmaj7)
-
-  // Subdominantes
-  F: [349.23, 440.0, 523.25],
-  F7: [349.23, 440.0, 523.25, 622.25], // F-A-C-Eb
-  'F△7': [349.23, 440.0, 523.25, 659.25], // F-A-C-E (Fmaj7)
-  Fm7: [349.23, 415.3, 523.25, 622.25], // F-Ab-C-Eb
-
-  // Dominantes
-  G: [392.0, 493.88, 587.33],
-  G7: [392.0, 493.88, 587.33, 698.46], // G-B-D-F
-
-  // Relativas
-  Am7: [440.0, 523.25, 659.25, 783.99], // A-C-E-G
-  Dm7: [293.66, 349.23, 440.0, 523.25], // D-F-A-C
-  Em7: [329.63, 392.0, 493.88, 587.33], // E-G-B-D
-  A7: [440.0, 554.37, 659.25, 783.99], // A-C#-E-G
-  Eb7: [311.13, 369.99, 466.16, 554.37], // Eb-G-Bb-Db
-};
 
 const ChordButton = ({
   chord,
@@ -56,7 +28,7 @@ const ChordButton = ({
   onPress: (chord: string) => void;
 }) => (
   <TouchableOpacity
-    style={[styles.chordButton, {backgroundColor: color}]}
+    style={[styles.chordButton, { backgroundColor: color }]}
     onPress={() => onPress(chord)}>
     <Text style={styles.buttonText}>{chord}</Text>
   </TouchableOpacity>
@@ -94,11 +66,14 @@ function App() {
   // Este código HTML e JS será executado dentro da WebView para gerar o áudio.
   const audioHtml = `
   <html>
+    <head>
+      <script src="https://cdn.jsdelivr.net/npm/tonal/browser/tonal.min.js"></script>
+    </head>
     <body>
       <script>
         const audioContext = new (window.AudioContext || window.webkitAudioContext)();
 
-        function playChord(frequencies, duration = 1.0) {
+        function playChordWithFrequencies(frequencies, duration = 1.0) {
           frequencies.forEach(freq => {
             const oscillator = audioContext.createOscillator();
             const gainNode = audioContext.createGain();
@@ -123,39 +98,74 @@ function App() {
           });
         }
 
+        function playChordByName(chordName) {
+            try {
+                // Usa o Tonal.js para obter as notas do acorde (ex: ["C4", "E4", "G4"])
+                let chordToPlay = chordName;
+                window.ReactNativeWebView.postMessage(JSON.stringify({
+                  type: 'log',
+                  data: 'Recebido2 chordName: ' + chordName
+                }));
+                // Se o nome do acorde for apenas uma nota (ex: "C", "F#"), Tonal.js pode não
+                // reconhecê-lo como um acorde maior. Adicionamos "major" para garantir.
+                //Chord.tokenize("C7")
+                window.ReactNativeWebView.postMessage(JSON.stringify({
+                  type: 'log',
+                  data: 'chordToPlay: ' + Tonal.Chord.get(chordName).notes
+                }));
+                window.ReactNativeWebView.postMessage(JSON.stringify({
+                  type: 'log',
+                  data: 'chordToPlay: ' + chordToPlay
+                }));
+                const notes = Tonal.Chord.get(chordToPlay).notes.map(n => Tonal.Note.simplify(n) + '4');
+                window.ReactNativeWebView.postMessage(JSON.stringify({
+                  type: 'log',
+                  data: 'notes: ' + notes
+                }));
+                //const notes = Tonal.Chord.get(chordToPlay).notes;
+                //const freqs = notes.map(n => Tonal.Note.freq(n + '4'));
+                // Converte as notas em frequências
+                const frequencies = notes.map(Tonal.Note.freq);
+                window.ReactNativeWebView.postMessage(JSON.stringify({
+                  type: 'log',
+                  data: 'frequencies: ' + frequencies
+                }));
+                playChordWithFrequencies(frequencies);
+            } catch(e) {
+                // Envia um log de volta para o React Native em caso de erro
+                window.ReactNativeWebView.postMessage(JSON.stringify({
+                  type: 'log',
+                  data: 'Exception: ' + e.message
+                }));
+            }
+        }
+
         // CORRETO: receber mensagens do React Native
         document.addEventListener("message", function(event) {
           const data = JSON.parse(event.data);
-          if (data.frequencies) {
-            playChord(data.frequencies);
+          if (data.chord) {
+            playChordByName(data.chord);
           }
         });
-
       </script>
     </body>
   </html>
 `;
 
   const playSound = (chord: string) => {
-    console.log('const playSound = (chord: string)');
-    const frequencies = chordFrequencies[chord];
-    if (!frequencies) {
-      console.warn(`Frequências não definidas para o acorde: ${chord}`);
-      return;
-    }
-
-    // Envia as frequências para a WebView para serem tocadas.
+    // Envia o NOME do acorde para a WebView. O Tonal.js fará o resto.
     if (webViewRef.current) {
-      webViewRef.current.postMessage(JSON.stringify({frequencies}));
+      webViewRef.current.postMessage(JSON.stringify({ chord }));
     }
   };
 
   // Função para receber mensagens da WebView (para debugging)
   const onWebViewMessage = (event: any) => {
     const message = JSON.parse(event.nativeEvent.data);
-    //if (message.type === 'log')
-      {
-      console.log('[WebView Log]:', ...[message.data].flat());
+    if (message.type === 'log') {
+      console.log('[WebView Log]:', message.data);
+    } else {
+      console.log('[WebView Other]:', message);
     }
   };
 
@@ -164,8 +174,8 @@ function App() {
       <SafeAreaView style={backgroundStyle}>
         <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
         <View style={styles.topBar}>
-          <Text style={styles.keyText}>[ C ]</Text> 
-          <Text style={styles.topBarIcon}>[🔀@]</Text>
+          <Text style={styles.keyText}>[ C ]</Text>
+          <Text style={styles.topBarIcon}>[🔀]</Text>
           <Text style={styles.topBarIcon}>[🎹]</Text>
           <Text style={styles.bpmText}>[BPM: 120 ▼]</Text>
         </View>
@@ -178,13 +188,13 @@ function App() {
           />
           <ChordRow
             label="SUBDOMINANTE (IV)"
-            chords={['F', 'F7', 'F△7', 'Fm7', 'Fsus4']}
+            chords={['F', 'F7', 'F△7', 'Fm7']}
             color="blue"
             onChordPress={playSound}
           />
           <ChordRow
             label="DOMINANTE (V)"
-            chords={['G', 'G7', 'G9', 'G13', 'G7sus4']}
+            chords={['G', 'G7']}
             color="red"
             onChordPress={playSound}
           />
@@ -199,11 +209,11 @@ function App() {
         <WebView
           ref={webViewRef}
           originWhitelist={['*']}
-          source={{html: audioHtml, baseUrl: ''}}
+          source={{ html: audioHtml, baseUrl: '' }}
           onMessage={onWebViewMessage}
           allowFileAccess={true}
           mediaPlaybackRequiresUserAction={false}
-          style={{height: 0, width: 0, position: 'absolute'}}
+          style={{ height: 0, width: 0, position: 'absolute' }}
         />
       </SafeAreaView>
     </SafeAreaProvider>
@@ -223,12 +233,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#ccc',
   },
-  keyText: {fontSize: 16, fontWeight: 'bold'},
-  topBarIcon: {fontSize: 16},
-  bpmText: {fontSize: 16},
-  chordSection: {marginVertical: 15},
-  sectionTitle: {fontSize: 18, fontWeight: 'bold', marginBottom: 10},
-  chordRow: {flexDirection: 'row', justifyContent: 'space-around'},
+  keyText: { fontSize: 16, fontWeight: 'bold' },
+  topBarIcon: { fontSize: 16 },
+  bpmText: { fontSize: 16 },
+  chordSection: { marginVertical: 15 },
+  sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 10 },
+  chordRow: { flexDirection: 'row', justifyContent: 'space-around' },
   chordButton: {
     paddingVertical: 15,
     paddingHorizontal: 10,
