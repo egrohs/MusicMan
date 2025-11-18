@@ -66,6 +66,7 @@ function App() {
   const [key, setKey] = useState('C');
   const [mode, setMode] = useState('major'); // 'major' ou 'minor'
   const [isKeyPickerVisible, setKeyPickerVisible] = useState(false);
+  const [isModePickerVisible, setModePickerVisible] = useState(false);
 
   const backgroundStyle = {
     backgroundColor: isDarkMode ? '#4A4A4A' : '#F3F3F3',
@@ -208,23 +209,25 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
   // Usamos useMemo para evitar recalcular os acordes a cada renderização,
   // apenas quando a tonalidade (key) ou o modo (mode) mudarem.
   const chordsByKey = useMemo(() => {
+    let scaleChords: string[];
     if (mode === 'major') {
-      const scaleChords = Tonal.Key.majorKey(key).chords;
+      scaleChords = Tonal.Key.majorKey(key).chords;
       return {
         tonic: [scaleChords[0], `${scaleChords[0]}maj7`, `${scaleChords[0]}6`],
         subdominant: [scaleChords[3], `${scaleChords[3]}maj7`],
         dominant: [scaleChords[4], `${scaleChords[4]}7`],
         relatives: [scaleChords[1], scaleChords[5], scaleChords[2]],
       };
+    } else {
+      // Lógica para modo menor (natural)
+      scaleChords = Tonal.Key.minorKey(key).natural.chords;
+      return {
+        tonic: [scaleChords[0], `${scaleChords[0]}7`],
+        subdominant: [scaleChords[3], `${scaleChords[3]}7`],
+        dominant: [scaleChords[4], `${scaleChords[4]}7`], // Acorde menor no modo natural
+        relatives: [scaleChords[2], scaleChords[5], scaleChords[6]],
+      };
     }
-    // Lógica para modo menor (natural)
-    const scaleChords = Tonal.Key.minorKey(key).natural.chords;
-    return {
-      tonic: [scaleChords[0], `${scaleChords[0]}7`],
-      subdominant: [scaleChords[3], `${scaleChords[3]}7`],
-      dominant: [scaleChords[4], `${scaleChords[4]}7`], // Acorde menor no modo natural
-      relatives: [scaleChords[2], scaleChords[5], scaleChords[6]],
-    };
   }, [key, mode]);
 
   // Função para receber mensagens da WebView (para debugging)
@@ -240,6 +243,11 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
   // Lista de todas as notas para o seletor de tonalidade
   const chromaticKeys = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
+  const modeOptions = [
+    { label: 'Maior', value: 'major' },
+    { label: 'Menor', value: 'minor' },
+  ];
+
   return (
     <SafeAreaProvider>
       <SafeAreaView style={backgroundStyle}>
@@ -251,7 +259,9 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
               onPress={() => setKeyPickerVisible(true)}>
               <Text style={styles.controlText}>🎵 Tonalidade: [{key} ▼]</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.controlButton} onPress={() => console.log('Abrir menu de Modo')}>
+            <TouchableOpacity
+              style={styles.controlButton}
+              onPress={() => setModePickerVisible(true)}>
               <Text style={styles.controlText}>Modo: [{mode === 'major' ? 'Maior' : 'Menor'} ▼]</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.controlButton}>
@@ -323,6 +333,33 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
                       setKeyPickerVisible(false);
                     }}>
                     <Text style={styles.keyPickerButtonText}>{k}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          </Pressable>
+        </Modal>
+        {/* Modal para Seleção de Modo */}
+        <Modal
+          animationType="fade"
+          transparent={true}
+          visible={isModePickerVisible}
+          onRequestClose={() => {
+            setModePickerVisible(!isModePickerVisible);
+          }}>
+          <Pressable style={styles.modalOverlay} onPress={() => setModePickerVisible(false)}>
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>Escolha o Modo</Text>
+              <View style={styles.keyPickerContainer}>
+                {modeOptions.map(opt => (
+                  <TouchableOpacity
+                    key={opt.value}
+                    style={styles.keyPickerButton}
+                    onPress={() => {
+                      setMode(opt.value);
+                      setModePickerVisible(false);
+                    }}>
+                    <Text style={styles.keyPickerButtonText}>{opt.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
