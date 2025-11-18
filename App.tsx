@@ -18,7 +18,6 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { parallel } from 'react-native/types_generated/Libraries/Animated/AnimatedExports';
 import * as Tonal from 'tonal';
 
 
@@ -64,6 +63,7 @@ function App() {
   const [mode, setMode] = useState('major'); // 'major' ou 'minor'
   const [isKeyPickerVisible, setKeyPickerVisible] = useState(false);
   const [isModePickerVisible, setModePickerVisible] = useState(false);
+  const [addSeventh, setAddSeventh] = useState(false);
 
   const backgroundStyle = {
     backgroundColor: isDarkMode ? '#4A4A4A' : '#F3F3F3',
@@ -79,51 +79,6 @@ function App() {
     <body>
       <script>
         const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-
-        // --- Normalizador de nomes de acordes ---
-        function normalizeChordName(raw) {
-window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'log', data: 'function normalizeChordName(raw): '}));
-          if (!raw || typeof raw !== 'string') return raw;
-
-          let s = raw.trim();
-
-          // Normalizações comuns
-          //  △ / Δ  => maj  (C△7 -> Cmaj7)
-          //  M      => maj  (CM7 -> Cmaj7)
-          //  °      => dim
-          //  ø      => m7b5 (meio-diminuto)
-          //  △7/Δ7  => maj7
-          //  △9 etc => maj9 -> transformará △9 -> maj9
-
-          // 1) remover espaços entre nota e símbolo ex: "C △7" -> "C△7"
-          s = s.replace(/\s+/g, '');
-
-          // 2) substituir símbolos Unicode por palavras Tonal-friendly
-          // Prioridade: tratar os casos com 7,9,11,13 após o símbolo
-          // Ex: C△7 -> Cmaj7
-window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'log', data: 's: ' + s }));
-          //s = s.replace(/△(?=\d)|Δ(?=\d)/g, 'maj');   // △7 -> maj7
-          s = s.replace(/△/g, 'maj');   // △7 -> maj7
-window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'log', data: 's: ' + s }));
-          //s = s.replace(/△$|Δ$/g, 'maj');             // C△ -> Cmaj
-          //s = s.replace(/M(?=\d)|M$/g, 'maj');        // CM7 -> Cmaj7 or CM -> Cmaj
-/*
-          // Se o usuário usou apenas '△' sem número, transformar para 'maj'
-          s = s.replace(/△/g, 'maj').replace(/Δ/g, 'maj');
-
-          // grau diminuto e meio-diminuto
-          s = s.replace(/°/g, 'dim');
-          // 'ø' meio-diminuto -> usar m7b5 que o Tonal entende
-          s = s.replace(/ø/g, 'm7b5');
-
-          // Alguns usuários escrevem "maj7" como "maj7" ok — mantemos
-          // Normaliza sinais +/− (ex: C+ -> Caug)
-          s = s.replace(/\+$/,'aug');
-          s = s.replace(/♯/g, '#').replace(/♭/g, 'b');
-*/
-          // Garantir que coisas como Cmaj se tornem 'Cmaj' (Tonal aceita 'maj' e 'maj7')
-          return s;
-        }
 
         function playChordWithFrequencies(frequencies, duration = 1.0) {
           frequencies.forEach(freq => {
@@ -152,27 +107,26 @@ window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'log', data: 's: ' 
 
         function playChordByName(chordName) {
             try {
-//const scale = Tonal.Scale.get("C major"); // Obtém a escala de Dó Maior
-const scalechords = Tonal.Scale.scaleChords("C major");
-window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'scalechords: ' + scalechords}));
-window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'Chords harm: ' + Tonal.Key.majorKey("C").chords}));
-window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'Chords harm function: ' + Tonal.Key.majorKey("C").chordsHarmonicFunction}));
+                // Reabilitando logs para depuração
+                window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log', data: 'Recebido para tocar: ' + chordName}));
+
                 // Usa o Tonal.js para obter as notas do acorde (ex: ["C4", "E4", "G4"])
                 let chordToPlay = chordName;
-window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'Recebido2 chordName: ' + chordName}));
-                let normalized = normalizeChordName(chordName);
-window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'log', data: 'normalized: ' + normalized }));
+                // A normalização foi removida pois a lógica agora está mais robusta no lado do React Native
+                // let normalized = normalizeChordName(chordName);
+                // window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'log', data: 'Normalizado para: ' + normalized }));
 
                 // Se o nome do acorde for apenas uma nota (ex: "C", "F#"), Tonal.js pode não
                 // reconhecê-lo como um acorde maior. Adicionamos "major" para garantir.
                 //Chord.tokenize("C7")
-window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordToPlay: ' + Tonal.Chord.get(normalized).notes}));
-                //window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordToPlay: ' + normalized}));
-                const notes = Tonal.Chord.get(normalized).notes.map(n => Tonal.Note.simplify(n) + '4');
-//window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'notes: ' + notes}));
+                const chordData = Tonal.Chord.get(chordToPlay);
+                if (chordData.empty) {
+                  throw new Error('Acorde inválido ou vazio: ' + chordToPlay);
+                }
+
+                const notes = chordData.notes.map(n => Tonal.Note.simplify(n) + '4');
                 // Converte as notas em frequências
                 const frequencies = notes.map(Tonal.Note.freq);
-//window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'frequencies: ' + frequencies}));
                 playChordWithFrequencies(frequencies);
             } catch(e) {
                 // Envia um log de volta para o React Native em caso de erro
@@ -206,6 +160,20 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
   // Usamos useMemo para evitar recalcular os acordes a cada renderização,
   // apenas quando a tonalidade (key) ou o modo (mode) mudarem.
   const chordsByKey = useMemo(() => {
+    const processChord = (chordName: string) => {
+      if (!addSeventh) {
+        // Remove a sétima e outras extensões, retornando a tríade básica
+        const chord = Tonal.Chord.get(chordName);
+        if (chord.empty) return chordName; // Retorna o original se não for um acorde válido
+
+        const quality = chord.quality;
+        if (quality === "Major" || quality === "minor") return chord.name; // Já é uma tríade
+
+        return chord.tonic + chord.aliases[0]; // Usa o primeiro alias que geralmente é a tríade (ex: 'm' para 'minor')
+      }
+      return chordName;
+    };
+
     let scaleChords: string[];
     // Subtrai um tom e meio (1.5) da tônica. 1.5 = 3 semitons (uma terça menor)
     //const sextaGrauTônica = Tonal.transpose(key, '-3 semitones'); // Transpõe para "A" (Lá)
@@ -233,7 +201,7 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
       let secundaryDominants = Tonal.Scale.get(key + " " + mode).notes.map(note => note + "7")
       // Na prática é remover os graus 4 e 5.
       secundaryDominants.splice(3, 2);
-      console.log(secundaryDominants);
+      //console.log(secundaryDominants);
 
       // 3. Relativos secundários / Acordes diminutos secundários
       // São diminutos que levam a um acorde do campo harmônico.
@@ -247,7 +215,7 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
       // Substitui o acorde dominante pelo acorde meio tom acima (ex. Cb) do dominante original.
       // Ex.: Em vez de G7 (dominante de C), usar Db7.
       let subV = Tonal.transpose(key, "m2") + "7";//m2??? 1s nao funfou, talvez "1 semitone"
-      console.log("subV: " + subV);
+      //console.log("subV: " + subV);
       // Característica: som jazzy, cromático.
       // 5. Acordes cromáticos / Alterados
       // Acordes alterados fazem aumento/diminuição de notas por cromatismo:
@@ -278,21 +246,21 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
       return {
         // Tônica (I grau), Relativos (iii, vi)
         tonic: [
-          ...[scaleChords[0], scaleChords[2], scaleChords[5]].map(c => ({ name: c, color: 'green' })),
-          ...parallelTonics.map(c => ({ name: c, color: 'gold' }))
+          ...[scaleChords[0], scaleChords[2], scaleChords[5]].map(c => ({ name: processChord(c), color: 'green' })),
+          ...parallelTonics.map(c => ({ name: processChord(c), color: 'gold' }))
         ],
         // Subdominante (IV grau), Relativo (ii)
         subdominant: [
-          ...[scaleChords[3], scaleChords[1]].map(c => ({ name: c, color: 'blue' })),
-          ...parallelSubdominants.map(c => ({ name: c, color: 'gold' })),
+          ...[scaleChords[3], scaleChords[1]].map(c => ({ name: processChord(c), color: 'blue' })),
+          ...parallelSubdominants.map(c => ({ name: processChord(c), color: 'gold' })),
         ],
         // Dominantes primários (vermelho) e secundários (amarelo) na mesma linha
         dominant: [
-          { name: scaleChords[4], color: 'red' },
-          { name: scaleChords[6], color: 'red' },
-          { name: subV, color: 'gold' },
-          ...secundaryDominants.map(c => ({ name: c, color: 'gold' })),
-          ...parallelDominants.map(c => ({ name: c, color: 'gold' })),
+          { name: processChord(scaleChords[4]), color: 'red' },
+          { name: processChord(scaleChords[6]), color: 'red' },
+          { name: processChord(subV), color: 'gold' },
+          ...secundaryDominants.map(c => ({ name: processChord(c), color: 'gold' })),
+          ...parallelDominants.map(c => ({ name: processChord(c), color: 'gold' })),
         ],
         // Acordes de empréstimo modal e substitutos (exemplo)
         //relatives: [...remainingModalChords, subV].map(c => ({ name: c, color: 'gold' })),
@@ -301,13 +269,13 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
       // Lógica para modo menor (natural)
       scaleChords = Tonal.Key.minorKey(key).natural.chords;
       return {
-        tonic: [scaleChords[0], scaleChords[2], scaleChords[5]].map(c => ({ name: c, color: 'green' })),
-        subdominant: [scaleChords[1], scaleChords[3]].map(c => ({ name: c, color: 'blue' })),
-        dominant: [scaleChords[4], scaleChords[6]].map(c => ({ name: c, color: 'red' })),
-        relatives: [scaleChords[2], scaleChords[5], scaleChords[6]].map(c => ({ name: c, color: 'gold' })),
+        tonic: [scaleChords[0], scaleChords[2], scaleChords[5]].map(c => ({ name: processChord(c), color: 'green' })),
+        subdominant: [scaleChords[1], scaleChords[3]].map(c => ({ name: processChord(c), color: 'blue' })),
+        dominant: [scaleChords[4], scaleChords[6]].map(c => ({ name: processChord(c), color: 'red' })),
+        relatives: [scaleChords[2], scaleChords[5], scaleChords[6]].map(c => ({ name: processChord(c), color: 'gold' })),
       };
     }
-  }, [key, mode]);
+  }, [key, mode, addSeventh]);
 
   // Função para receber mensagens da WebView (para debugging)
   const onWebViewMessage = (event: any) => {
@@ -353,22 +321,31 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
             </TouchableOpacity>
           </View>
         </View>
-        <View style={styles.container}>
-          <ChordRow
-            label="TÔNICAS"
-            chords={chordsByKey.tonic}
-            onChordPress={playSound}
-          />
-          <ChordRow
-            label="SUBDOMINANTES"
-            chords={chordsByKey.subdominant}
-            onChordPress={playSound}
-          />
-          <ChordRow
-            label="DOMINANTES"
-            chords={chordsByKey.dominant}
-            onChordPress={playSound}
-          />
+        <View style={styles.mainContent}>
+          <View style={styles.container}>
+            <ChordRow
+              label="TÔNICAS"
+              chords={chordsByKey.tonic}
+              onChordPress={playSound}
+            />
+            <ChordRow
+              label="SUBDOMINANTES"
+              chords={chordsByKey.subdominant}
+              onChordPress={playSound}
+            />
+            <ChordRow
+              label="DOMINANTES"
+              chords={chordsByKey.dominant}
+              onChordPress={playSound}
+            />
+          </View>
+          <View style={styles.rightColumn}>
+            <TouchableOpacity
+              style={[styles.seventhButton, addSeventh && styles.seventhButtonActive]}
+              onPress={() => setAddSeventh(!addSeventh)}>
+              <Text style={styles.seventhButtonText}>+7</Text>
+            </TouchableOpacity>
+          </View>
         </View>
         {/* WebView invisível que funciona como nosso motor de áudio */}
         <WebView
@@ -440,9 +417,14 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
 }
 
 const styles = StyleSheet.create({
+  mainContent: {
+    flex: 1,
+    flexDirection: 'row',
+  },
   container: {
     flex: 1,
     padding: 10,
+    paddingRight: 5,
   },
   topBarContainer: {
     padding: 10,
@@ -533,6 +515,29 @@ const styles = StyleSheet.create({
     color: 'white',
     fontWeight: 'bold',
     fontSize: 16,
+  },
+  rightColumn: {
+    width: 80,
+    padding: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  seventhButton: {
+    backgroundColor: '#a0a0a0',
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 4,
+  },
+  seventhButtonActive: {
+    backgroundColor: '#2196F3',
+  },
+  seventhButtonText: {
+    color: 'white',
+    fontSize: 24,
+    fontWeight: 'bold',
   },
 });
 
