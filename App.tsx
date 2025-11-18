@@ -217,7 +217,15 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
     //console.log(key);
     if (mode === 'major') {
       scaleChords = Tonal.Key.majorKey(key).chords;
-      let modalParallelChords = Tonal.Key.minorKey(key).natural.chords;//TODO usar tb outras escalas menores?
+      const allModalParallelChords = Tonal.Key.minorKey(key).natural.chords;
+
+      // Separa os acordes do modo paralelo por função
+      const parallelTonics = [allModalParallelChords[0], allModalParallelChords[2], allModalParallelChords[5]];
+      const parallelSubdominants = [allModalParallelChords[1], allModalParallelChords[3]];
+      const parallelDominants = [allModalParallelChords[4], allModalParallelChords[6]];
+      const remainingModalChords = allModalParallelChords.filter(
+        c => !parallelTonics.includes(c) && !parallelSubdominants.includes(c) && !parallelDominants.includes(c),
+      );
 
       // 2. Dominantes secundários (V de algum acorde, V/X avançar uma quinta a partir de X).
       // São acordes dominantes que não pertencem ao campo harmônico, mas resolvem para algum grau diatônico.
@@ -238,7 +246,7 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
       // 4. SubV (Trítono substituto)
       // Substitui o acorde dominante pelo acorde meio tom acima (ex. Cb) do dominante original.
       // Ex.: Em vez de G7 (dominante de C), usar Db7.
-      let subV = Tonal.transpose(key, "m2") + "7";//m2??? 1s nao funfou
+      let subV = Tonal.transpose(key, "m2") + "7";//m2??? 1s nao funfou, talvez "1 semitone"
       console.log("subV: " + subV);
       // Característica: som jazzy, cromático.
       // 5. Acordes cromáticos / Alterados
@@ -269,17 +277,25 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
 
       return {
         // Tônica (I grau), Relativos (iii, vi)
-        tonic: [scaleChords[0], scaleChords[2], scaleChords[5], modalParallelChords[6]].map(c => ({ name: c, color: 'green' })),
+        tonic: [
+          ...[scaleChords[0], scaleChords[2], scaleChords[5]].map(c => ({ name: c, color: 'green' })),
+          ...parallelTonics.map(c => ({ name: c, color: 'gold' }))
+        ],
         // Subdominante (IV grau), Relativo (ii)
-        subdominant: [scaleChords[3], scaleChords[1]].map(c => ({ name: c, color: 'blue' })),
+        subdominant: [
+          ...[scaleChords[3], scaleChords[1]].map(c => ({ name: c, color: 'blue' })),
+          ...parallelSubdominants.map(c => ({ name: c, color: 'gold' })),
+        ],
         // Dominantes primários (vermelho) e secundários (amarelo) na mesma linha
         dominant: [
           { name: scaleChords[4], color: 'red' },
           { name: scaleChords[6], color: 'red' },
-          ...secundaryDominants.map(c => ({ name: c, color: 'gold' }))
+          { name: subV, color: 'gold' },
+          ...secundaryDominants.map(c => ({ name: c, color: 'gold' })),
+          ...parallelDominants.map(c => ({ name: c, color: 'gold' })),
         ],
         // Acordes de empréstimo modal e substitutos (exemplo)
-        relatives: [...modalParallelChords, subV].map(c => ({ name: c, color: 'gold' }))
+        //relatives: [...remainingModalChords, subV].map(c => ({ name: c, color: 'gold' })),
       };
     } else {
       // Lógica para modo menor (natural)
@@ -351,11 +367,6 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
           <ChordRow
             label="DOMINANTES"
             chords={chordsByKey.dominant}
-            onChordPress={playSound}
-          />
-          <ChordRow
-            label="DISPONÍVEIS/EMPRESTIMO/SUBSTITUIÇÃO"
-            chords={chordsByKey.relatives}
             onChordPress={playSound}
           />
         </View>
