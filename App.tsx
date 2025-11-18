@@ -257,11 +257,11 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
       <SafeAreaView style={backgroundStyle}>
         <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
         <View style={styles.topBarContainer}>
-          <View style={styles.topBarRow}>
+          <View style={styles.topBarRowSingle}>
             <TouchableOpacity
               style={styles.controlButton}
               onPress={() => setKeyPickerVisible(true)}>
-              <Text style={styles.controlText}>🎵 Tonalidade: [{key} ▼]</Text>
+              <Text style={styles.controlText}>🎵 Tom: [{key} ▼]</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.controlButton}
@@ -269,11 +269,9 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
               <Text style={styles.controlText}>Modo: [{mode === 'major' ? 'Maior' : 'Menor'} ▼]</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.controlButton}>
-              <Text style={styles.controlText}>Complexidade: [Básico ▼]</Text>
+              <Text style={styles.controlText}>Complex.: [Básico ▼]</Text>
             </TouchableOpacity>
-          </View>
-          <View style={styles.topBarRow}>
-            <Text style={styles.controlText}>🔊 Volume: [=====------]</Text>
+            <Text style={styles.controlText}>🔊 Vol.: [===---]</Text>
             <Text style={styles.controlText}>⏱️ Duração: [2s ▼]</Text>
             <TouchableOpacity style={styles.controlButton}>
               <Text style={styles.controlText}>🔁 Auto-Progressão: ON</Text>
@@ -386,11 +384,12 @@ const styles = StyleSheet.create({
     borderBottomColor: '#ccc',
     backgroundColor: '#f8f8f8',
   },
-  topBarRow: {
+  topBarRowSingle: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 4,
+    flexWrap: 'wrap', // Permite que os itens quebrem para a próxima linha se não houver espaço
   },
   controlButton: {
     // Para tornar o texto clicável
@@ -399,9 +398,20 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#333',
   },
-  chordSection: { marginVertical: 15 },
-  sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 10 },
-  chordRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', gap: 10 },
+  chordSection: {
+    marginVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    width: 135, // Largura fixa para o rótulo
+    textAlign: 'left', // Alinha o texto à direita
+    marginRight: 15,
+    color: '#333',
+  },
+  chordRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', gap: 10 },
   chordButton: {
     paddingVertical: 15,
     paddingHorizontal: 10,
