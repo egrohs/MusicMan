@@ -161,15 +161,16 @@ function App() {
   // apenas quando a tonalidade (key) ou o modo (mode) mudarem.
   const chordsByKey = useMemo(() => {
     const processChord = (chordName: string) => {
+      const chord = Tonal.Chord.get(chordName);
+      if (chord.empty) return chordName; // Retorna o original se não for um acorde válido
+
       if (!addSeventh) {
-        // Remove a sétima e outras extensões, retornando a tríade básica
-        const chord = Tonal.Chord.get(chordName);
-        if (chord.empty) return chordName; // Retorna o original se não for um acorde válido
-
-        const quality = chord.quality;
-        if (quality === "Major" || quality === "minor") return chord.name; // Já é uma tríade
-
-        return chord.tonic + chord.aliases[0]; // Usa o primeiro alias que geralmente é a tríade (ex: 'm' para 'minor')
+        // Se o acorde tiver 4 notas (ex: Cmaj7 -> C,E,G,B), remove a 4ª (a sétima)
+        if (chord.notes.length >= 4) {
+          const triadNotes = chord.notes.slice(0, 3); // Pega C, E, G
+          const detectedChord = Tonal.Chord.detect(triadNotes); // Detecta o acorde a partir das notas
+          return detectedChord[0] || chord.name; // Retorna o primeiro resultado (ex: "C") ou o nome original
+        }
       }
       return chordName;
     };
