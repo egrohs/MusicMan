@@ -98,25 +98,28 @@ function App() {
       <script>
         const audioContext = new (window.AudioContext || window.webkitAudioContext)();
 
-        function playChord(frequencies, duration = 0.5) {
+        function playChord(frequencies, duration = 1.0) {
           frequencies.forEach(freq => {
             const oscillator = audioContext.createOscillator();
             const gainNode = audioContext.createGain();
+            const now = audioContext.currentTime;
 
-            oscillator.type = 'sine';
-            oscillator.frequency.setValueAtTime(freq, audioContext.currentTime);
+            oscillator.type = 'triangle'; // Onda mais rica que a 'sine'
+            oscillator.frequency.setValueAtTime(freq, now);
 
-            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            // Envelope ADSR para um som mais percussivo (ataque rápido, decaimento)
+            gainNode.gain.setValueAtTime(0, now);
+            gainNode.gain.linearRampToValueAtTime(0.4, now + 0.05); // Ataque rápido
             gainNode.gain.exponentialRampToValueAtTime(
               0.0001,
-              audioContext.currentTime + duration
+              now + duration,
             );
 
             oscillator.connect(gainNode);
             gainNode.connect(audioContext.destination);
 
             oscillator.start();
-            oscillator.stop(audioContext.currentTime + duration);
+            oscillator.stop(now + duration);
           });
         }
 
