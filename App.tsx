@@ -23,37 +23,33 @@ import * as Tonal from 'tonal';
 
 
 const ChordButton = ({
-  chord,
-  color,
+  chordData,
   onPress,
 }: {
-  chord: string;
-  color: string;
+  chordData: { name: string; color: string };
   onPress: (chord: string) => void;
 }) => (
   <TouchableOpacity
-    style={[styles.chordButton, { backgroundColor: color }]}
-    onPress={() => onPress(chord)}>
-    <Text style={styles.buttonText}>{chord}</Text>
+    style={[styles.chordButton, { backgroundColor: chordData.color }]}
+    onPress={() => onPress(chordData.name)}>
+    <Text style={styles.buttonText}>{chordData.name}</Text>
   </TouchableOpacity>
 );
 
 const ChordRow = ({
   label,
   chords,
-  color,
   onChordPress,
 }: {
   label: string;
-  chords: string[];
-  color: string;
+  chords: { name: string; color: string }[];
   onChordPress: (chord: string) => void;
 }) => (
   <View style={styles.chordSection}>
     <Text style={styles.sectionTitle}>{label}</Text>
     <View style={styles.chordRow}>
-      {chords.map(c => (
-        <ChordButton key={c} chord={c} color={color} onPress={onChordPress} />
+      {chords.map(chordData => (
+        <ChordButton key={chordData.name} chordData={chordData} onPress={onChordPress} />
       ))}
     </View>
   </View>
@@ -273,22 +269,26 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
 
       return {
         // Tônica (I grau), Relativos (iii, vi)
-        tonic: [scaleChords[0], scaleChords[2], scaleChords[5]],
+        tonic: [scaleChords[0], scaleChords[2], scaleChords[5], modalParallelChords[6]].map(c => ({ name: c, color: 'green' })),
         // Subdominante (IV grau), Relativo (ii)
-        subdominant: [scaleChords[3], scaleChords[1]],
-        // Dominante (V grau), Relativo (vii°)
-        dominant: [scaleChords[4], scaleChords[6], ...secundaryDominants],
+        subdominant: [scaleChords[3], scaleChords[1]].map(c => ({ name: c, color: 'blue' })),
+        // Dominantes primários (vermelho) e secundários (amarelo) na mesma linha
+        dominant: [
+          { name: scaleChords[4], color: 'red' },
+          { name: scaleChords[6], color: 'red' },
+          ...secundaryDominants.map(c => ({ name: c, color: 'gold' }))
+        ],
         // Acordes de empréstimo modal e substitutos (exemplo)
-        relatives: [...modalParallelChords, subV]
+        relatives: [...modalParallelChords, subV].map(c => ({ name: c, color: 'gold' }))
       };
     } else {
       // Lógica para modo menor (natural)
       scaleChords = Tonal.Key.minorKey(key).natural.chords;
       return {
-        tonic: [scaleChords[0], scaleChords[2], scaleChords[5]],
-        subdominant: [scaleChords[1], scaleChords[3]],
-        dominant: [scaleChords[4], scaleChords[6]],
-        relatives: [scaleChords[2], scaleChords[5], scaleChords[6]],
+        tonic: [scaleChords[0], scaleChords[2], scaleChords[5]].map(c => ({ name: c, color: 'green' })),
+        subdominant: [scaleChords[1], scaleChords[3]].map(c => ({ name: c, color: 'blue' })),
+        dominant: [scaleChords[4], scaleChords[6]].map(c => ({ name: c, color: 'red' })),
+        relatives: [scaleChords[2], scaleChords[5], scaleChords[6]].map(c => ({ name: c, color: 'gold' })),
       };
     }
   }, [key, mode]);
@@ -341,25 +341,21 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
           <ChordRow
             label="TÔNICAS"
             chords={chordsByKey.tonic}
-            color="green"
             onChordPress={playSound}
           />
           <ChordRow
             label="SUBDOMINANTES"
             chords={chordsByKey.subdominant}
-            color="blue"
             onChordPress={playSound}
           />
           <ChordRow
             label="DOMINANTES"
             chords={chordsByKey.dominant}
-            color="red"
             onChordPress={playSound}
           />
           <ChordRow
             label="DISPONÍVEIS/EMPRESTIMO/SUBSTITUIÇÃO"
             chords={chordsByKey.relatives}
-            color="gold"
             onChordPress={playSound}
           />
         </View>
