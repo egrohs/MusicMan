@@ -56,14 +56,15 @@ const ChordRow = ({
 
 function App() {
   const webViewRef = useRef<WebView>(null);
-  const isDarkMode = useColorScheme() === 'dark';
-
+  const colorScheme = useColorScheme();
+  const isDarkMode = colorScheme === 'dark';
   // --- Estados para os controles da Top Bar ---
   const [key, setKey] = useState('C');
   const [mode, setMode] = useState('major'); // 'major' ou 'minor'
   const [isKeyPickerVisible, setKeyPickerVisible] = useState(false);
   const [isModePickerVisible, setModePickerVisible] = useState(false);
   const [addSeventh, setAddSeventh] = useState(false);
+  const [addNinth, setAddNinth] = useState(false);
 
   const backgroundStyle = {
     backgroundColor: isDarkMode ? '#4A4A4A' : '#F3F3F3',
@@ -163,6 +164,12 @@ function App() {
     const processChord = (chordName: string) => {
       const chord = Tonal.Chord.get(chordName);
       if (chord.empty) return chordName; // Retorna o original se não for um acorde válido
+
+      // Se a nona estiver habilitada, adiciona '9' ao tipo do acorde (ex: 'maj7' -> 'maj9')
+      if (addNinth) {
+        // Tonal.js geralmente entende a adição do '9' para criar o acorde correto (ex: Cmaj7 -> Cmaj9)
+        return chord.tonic + chord.type + '9';
+      }
 
       if (!addSeventh) {
         // Se o acorde tiver 4 notas (ex: Cmaj7 -> C,E,G,B), remove a 4ª (a sétima)
@@ -276,7 +283,7 @@ function App() {
         relatives: [scaleChords[2], scaleChords[5], scaleChords[6]].map(c => ({ name: processChord(c), color: 'gold' })),
       };
     }
-  }, [key, mode, addSeventh]);
+  }, [key, mode, addSeventh, addNinth]);
 
   // Função para receber mensagens da WebView (para debugging)
   const onWebViewMessage = (event: any) => {
@@ -295,6 +302,14 @@ function App() {
     { label: 'Maior', value: 'major' },
     { label: 'Menor', value: 'minor' },
   ];
+
+  const handleNinthToggle = () => {
+    const newAddNinth = !addNinth;
+    setAddNinth(newAddNinth);
+    if (newAddNinth) {
+      setAddSeventh(true); // Ativa a sétima junto com a nona
+    }
+  };
 
   return (
     <SafeAreaProvider>
@@ -341,11 +356,18 @@ function App() {
             />
           </View>
           <View style={styles.rightColumn}>
-            <TouchableOpacity
-              style={[styles.seventhButton, addSeventh && styles.seventhButtonActive]}
-              onPress={() => setAddSeventh(!addSeventh)}>
-              <Text style={styles.seventhButtonText}>+7</Text>
-            </TouchableOpacity>
+            <View style={styles.extensionButtonsContainer}>
+              <TouchableOpacity
+                style={[styles.extensionButton, addSeventh && styles.extensionButtonActive]}
+                onPress={() => setAddSeventh(!addSeventh)}>
+                <Text style={styles.extensionButtonText}>+7</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.extensionButton, addNinth && styles.extensionButtonActive]}
+                onPress={handleNinthToggle}>
+                <Text style={styles.extensionButtonText}>+9</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
         {/* WebView invisível que funciona como nosso motor de áudio */}
@@ -520,22 +542,29 @@ const styles = StyleSheet.create({
   rightColumn: {
     width: 80,
     padding: 10,
-    justifyContent: 'center',
+    justifyContent: 'flex-start', // Alinha os botões no topo
     alignItems: 'center',
   },
-  seventhButton: {
+  extensionButtonsContainer: {
+    gap: 15, // Espaço entre os botões de extensão
+  },
+  extensionButton: {
     backgroundColor: '#a0a0a0',
     width: 60,
     height: 60,
     borderRadius: 30,
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 4,
+    elevation: 4, // Sombra para Android
+    shadowColor: '#000', // Sombra para iOS
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
   },
-  seventhButtonActive: {
+  extensionButtonActive: {
     backgroundColor: '#2196F3',
   },
-  seventhButtonText: {
+  extensionButtonText: {
     color: 'white',
     fontSize: 24,
     fontWeight: 'bold',
