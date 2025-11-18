@@ -73,6 +73,51 @@ function App() {
       <script>
         const audioContext = new (window.AudioContext || window.webkitAudioContext)();
 
+        // --- Normalizador de nomes de acordes ---
+        function normalizeChordName(raw) {
+window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'log', data: 'function normalizeChordName(raw): '}));
+          if (!raw || typeof raw !== 'string') return raw;
+
+          let s = raw.trim();
+
+          // Normalizações comuns
+          //  △ / Δ  => maj  (C△7 -> Cmaj7)
+          //  M      => maj  (CM7 -> Cmaj7)
+          //  °      => dim
+          //  ø      => m7b5 (meio-diminuto)
+          //  △7/Δ7  => maj7
+          //  △9 etc => maj9 -> transformará △9 -> maj9
+
+          // 1) remover espaços entre nota e símbolo ex: "C △7" -> "C△7"
+          s = s.replace(/\s+/g, '');
+
+          // 2) substituir símbolos Unicode por palavras Tonal-friendly
+          // Prioridade: tratar os casos com 7,9,11,13 após o símbolo
+          // Ex: C△7 -> Cmaj7
+window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'log', data: 's: ' + s }));
+          //s = s.replace(/△(?=\d)|Δ(?=\d)/g, 'maj');   // △7 -> maj7
+          s = s.replace(/△/g, 'maj');   // △7 -> maj7
+window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'log', data: 's: ' + s }));
+          //s = s.replace(/△$|Δ$/g, 'maj');             // C△ -> Cmaj
+          //s = s.replace(/M(?=\d)|M$/g, 'maj');        // CM7 -> Cmaj7 or CM -> Cmaj
+/*
+          // Se o usuário usou apenas '△' sem número, transformar para 'maj'
+          s = s.replace(/△/g, 'maj').replace(/Δ/g, 'maj');
+
+          // grau diminuto e meio-diminuto
+          s = s.replace(/°/g, 'dim');
+          // 'ø' meio-diminuto -> usar m7b5 que o Tonal entende
+          s = s.replace(/ø/g, 'm7b5');
+
+          // Alguns usuários escrevem "maj7" como "maj7" ok — mantemos
+          // Normaliza sinais +/− (ex: C+ -> Caug)
+          s = s.replace(/\+$/,'aug');
+          s = s.replace(/♯/g, '#').replace(/♭/g, 'b');
+*/
+          // Garantir que coisas como Cmaj se tornem 'Cmaj' (Tonal aceita 'maj' e 'maj7')
+          return s;
+        }
+
         function playChordWithFrequencies(frequencies, duration = 1.0) {
           frequencies.forEach(freq => {
             const oscillator = audioContext.createOscillator();
@@ -100,36 +145,27 @@ function App() {
 
         function playChordByName(chordName) {
             try {
+//const scale = Tonal.Scale.get("C major"); // Obtém a escala de Dó Maior
+const scalechords = Tonal.Scale.scaleChords("C major");
+window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'scalechords: ' + scalechords}));
+window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'Chords harm: ' + Tonal.Key.majorKey("C").chords}));
+window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'Chords harm function: ' + Tonal.Key.majorKey("C").chordsHarmonicFunction}));
                 // Usa o Tonal.js para obter as notas do acorde (ex: ["C4", "E4", "G4"])
                 let chordToPlay = chordName;
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'log',
-                  data: 'Recebido2 chordName: ' + chordName
-                }));
+window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'Recebido2 chordName: ' + chordName}));
+                let normalized = normalizeChordName(chordName);
+window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'log', data: 'normalized: ' + normalized }));
+
                 // Se o nome do acorde for apenas uma nota (ex: "C", "F#"), Tonal.js pode não
                 // reconhecê-lo como um acorde maior. Adicionamos "major" para garantir.
                 //Chord.tokenize("C7")
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'log',
-                  data: 'chordToPlay: ' + Tonal.Chord.get(chordName).notes
-                }));
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'log',
-                  data: 'chordToPlay: ' + chordToPlay
-                }));
-                const notes = Tonal.Chord.get(chordToPlay).notes.map(n => Tonal.Note.simplify(n) + '4');
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'log',
-                  data: 'notes: ' + notes
-                }));
-                //const notes = Tonal.Chord.get(chordToPlay).notes;
-                //const freqs = notes.map(n => Tonal.Note.freq(n + '4'));
+window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordToPlay: ' + Tonal.Chord.get(normalized).notes}));
+                //window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordToPlay: ' + normalized}));
+                const notes = Tonal.Chord.get(normalized).notes.map(n => Tonal.Note.simplify(n) + '4');
+//window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'notes: ' + notes}));
                 // Converte as notas em frequências
                 const frequencies = notes.map(Tonal.Note.freq);
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'log',
-                  data: 'frequencies: ' + frequencies
-                }));
+//window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'frequencies: ' + frequencies}));
                 playChordWithFrequencies(frequencies);
             } catch(e) {
                 // Envia um log de volta para o React Native em caso de erro
