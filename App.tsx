@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
+import { parallel } from 'react-native/types_generated/Libraries/Animated/AnimatedExports';
 import * as Tonal from 'tonal';
 
 
@@ -210,25 +211,83 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
   // apenas quando a tonalidade (key) ou o modo (mode) mudarem.
   const chordsByKey = useMemo(() => {
     let scaleChords: string[];
+    // Subtrai um tom e meio (1.5) da tônica. 1.5 = 3 semitons (uma terça menor)
+    //const sextaGrauTônica = Tonal.transpose(key, '-3 semitones'); // Transpõe para "A" (Lá)
+
+    // Constrói o acorde menor a partir dessa nova tônica
+    // const acordeSextoGrau = Tonal.chord.get([
+    //   sextaGrauTônica + 'm', // "Am" (Lá menor)
+    // ]);
+    //console.log(key);
     if (mode === 'major') {
       scaleChords = Tonal.Key.majorKey(key).chords;
-      console.log('scaleChords: ', scaleChords);
-      let cds = Tonal.Scale.scaleChords(mode);
+      let modalParallelChords = Tonal.Key.minorKey(key).natural.chords;//TODO usar tb outras escalas menores?
+
+      // 2. Dominantes secundários (V de algum acorde, V/X avançar uma quinta a partir de X).
+      // São acordes dominantes que não pertencem ao campo harmônico, mas resolvem para algum grau diatônico.
+      // Seria recuar em quintas, o V/I já existe como G7 e o V/vii na pratica nao é usado.
+      let secundaryDominants = Tonal.Scale.get(key + " " + mode).notes.map(note => note + "7")
+      // Na prática é remover os graus 4 e 5.
+      secundaryDominants.splice(3, 2);
+      console.log(secundaryDominants);
+
+      // 3. Relativos secundários / Acordes diminutos secundários
+      // São diminutos que levam a um acorde do campo harmônico.
+      // Exemplo em C maior:
+      // VIIº/II → C#º7
+      // VIIº/V → F#º7
+      // VIIº/VI → G#º7
+      // Eles normalmente resolvem meio tom acima.
+
+      // 4. SubV (Trítono substituto)
+      // Substitui o acorde dominante pelo acorde meio tom acima (ex. Cb) do dominante original.
+      // Ex.: Em vez de G7 (dominante de C), usar Db7.
+      let subV = Tonal.transpose(key, "m2") + "7";//m2??? 1s nao funfou
+      console.log("subV: " + subV);
+      // Característica: som jazzy, cromático.
+      // 5. Acordes cromáticos / Alterados
+      // Acordes alterados fazem aumento/diminuição de notas por cromatismo:
+      // Acordes com #5, b9, #9, b13
+      // Dominantes alterados como G7#5, G7b9, G7#9
+      // Usado muito em jazz e bossa nova.
+
+      // 🎵 6. Acordes por semitom (approach chords)
+      // Acordes que chegam meio tom acima/abaixo do acorde alvo.
+      // Ex.: Antes de C:
+      // C#7 → C
+      // B7 → C
+      // São acordes de aproximação cromática.
+
+      // 🎵 7. Acordes aumentados e diminutos inteiros
+      // Não pertencem a um campo harmônico específico e funcionam como tensão.
+      // Ex.: Acorde aumentado (C+)
+      // Acorde diminuto simétrico (Cº7 → simétrico em terças menores)
+
+      // 8. Acordes da função paralela (T, SD, D transformados)
+      // ♭III como tônica paralela: (Ebm)
+      // ♭VI como subdominante paralelo: (Ab)
+      // ♭II (acorde napolitano): (Db) T?. Muito usado como preparação para V.
+
+//       Empréstimo modal do iv (subdominante menor)
+// ou 🎵 Substituição do IV por iv
+
       return {
-        tonic: [scaleChords[0], `${scaleChords[2]}`, `${scaleChords[5]}`],
-        subdominant: [scaleChords[1], `${scaleChords[3]}`],
-        dominant: [scaleChords[4], `${scaleChords[6]}`],
-        relatives: ["6M? bemol", "4m", "7m bemol", "2 dim 7", "2M 7", `${key}${cds[0]}`,`${key}${cds[1]}`,`${key}${cds[2]}`,`${key}${cds[3]}`,`${key}${cds[4]}`,`${key}${cds[5]}`,]
+        // Tônica (I grau), Relativos (iii, vi)
+        tonic: [scaleChords[0], scaleChords[2], scaleChords[5]],
+        // Subdominante (IV grau), Relativo (ii)
+        subdominant: [scaleChords[3], scaleChords[1]],
+        // Dominante (V grau), Relativo (vii°)
+        dominant: [scaleChords[4], scaleChords[6], ...secundaryDominants],
+        // Acordes de empréstimo modal e substitutos (exemplo)
+        relatives: [...modalParallelChords, subV]
       };
     } else {
       // Lógica para modo menor (natural)
       scaleChords = Tonal.Key.minorKey(key).natural.chords;
-      console.log('scaleChords: ', scaleChords);
-      //console.log('Cm: '+Tonal.Key.minorKey("Cm").chordsHarmonicFunction);
       return {
-        tonic: [scaleChords[0], `${scaleChords[2]}`, `${scaleChords[5]}`],
-        subdominant: [scaleChords[1], `${scaleChords[3]}`],
-        dominant: [scaleChords[4], `${scaleChords[6]}`], // Acorde menor no modo natural
+        tonic: [scaleChords[0], scaleChords[2], scaleChords[5]],
+        subdominant: [scaleChords[1], scaleChords[3]],
+        dominant: [scaleChords[4], scaleChords[6]],
         relatives: [scaleChords[2], scaleChords[5], scaleChords[6]],
       };
     }
