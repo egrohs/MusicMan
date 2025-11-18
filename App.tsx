@@ -212,19 +212,23 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
     let scaleChords: string[];
     if (mode === 'major') {
       scaleChords = Tonal.Key.majorKey(key).chords;
+      console.log('scaleChords: ', scaleChords);
+      let cds = Tonal.Scale.scaleChords(mode);
       return {
-        tonic: [scaleChords[0], `${scaleChords[0]}maj7`, `${scaleChords[0]}6`],
-        subdominant: [scaleChords[3], `${scaleChords[3]}maj7`],
-        dominant: [scaleChords[4], `${scaleChords[4]}7`],
-        relatives: [scaleChords[1], scaleChords[5], scaleChords[2]],
+        tonic: [scaleChords[0], `${scaleChords[2]}`, `${scaleChords[5]}`],
+        subdominant: [scaleChords[1], `${scaleChords[3]}`],
+        dominant: [scaleChords[4], `${scaleChords[6]}`],
+        relatives: ["6M? bemol", "4m", "7m bemol", "2 dim 7", "2M 7", `${key}${cds[0]}`,`${key}${cds[1]}`,`${key}${cds[2]}`,`${key}${cds[3]}`,`${key}${cds[4]}`,`${key}${cds[5]}`,]
       };
     } else {
       // Lógica para modo menor (natural)
       scaleChords = Tonal.Key.minorKey(key).natural.chords;
+      console.log('scaleChords: ', scaleChords);
+      //console.log('Cm: '+Tonal.Key.minorKey("Cm").chordsHarmonicFunction);
       return {
-        tonic: [scaleChords[0], `${scaleChords[0]}7`],
-        subdominant: [scaleChords[3], `${scaleChords[3]}7`],
-        dominant: [scaleChords[4], `${scaleChords[4]}7`], // Acorde menor no modo natural
+        tonic: [scaleChords[0], `${scaleChords[2]}`, `${scaleChords[5]}`],
+        subdominant: [scaleChords[1], `${scaleChords[3]}`],
+        dominant: [scaleChords[4], `${scaleChords[6]}`], // Acorde menor no modo natural
         relatives: [scaleChords[2], scaleChords[5], scaleChords[6]],
       };
     }
@@ -278,25 +282,25 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
         </View>
         <View style={styles.container}>
           <ChordRow
-            label="TÔNICA (I)"
+            label="TÔNICAS"
             chords={chordsByKey.tonic}
             color="green"
             onChordPress={playSound}
           />
           <ChordRow
-            label="SUBDOMINANTE (IV)"
+            label="SUBDOMINANTES"
             chords={chordsByKey.subdominant}
             color="blue"
             onChordPress={playSound}
           />
           <ChordRow
-            label="DOMINANTE (V)"
+            label="DOMINANTES"
             chords={chordsByKey.dominant}
             color="red"
             onChordPress={playSound}
           />
           <ChordRow
-            label="RELATIVAS/CROMÁTICAS"
+            label="DISPONÍVEIS/EMPRESTIMO/SUBSTITUIÇÃO"
             chords={chordsByKey.relatives}
             color="gold"
             onChordPress={playSound}
