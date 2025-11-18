@@ -5,7 +5,7 @@
  * @format
  */
 
-import React, { useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   StatusBar,
   StyleSheet,
@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
+import * as Tonal from 'tonal';
 
 
 const ChordButton = ({
@@ -58,6 +59,11 @@ const ChordRow = ({
 function App() {
   const webViewRef = useRef<WebView>(null);
   const isDarkMode = useColorScheme() === 'dark';
+
+  // --- Estados para os controles da Top Bar ---
+  const [key, setKey] = useState('C');
+  const [mode, setMode] = useState('major'); // 'major' ou 'minor'
+
   const backgroundStyle = {
     backgroundColor: isDarkMode ? '#4A4A4A' : '#F3F3F3',
     flex: 1,
@@ -195,6 +201,29 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
     }
   };
 
+  // --- Geração Dinâmica de Acordes ---
+  // Usamos useMemo para evitar recalcular os acordes a cada renderização,
+  // apenas quando a tonalidade (key) ou o modo (mode) mudarem.
+  const chordsByKey = useMemo(() => {
+    if (mode === 'major') {
+      const scaleChords = Tonal.Key.majorKey(key).chords;
+      return {
+        tonic: [scaleChords[0], `${scaleChords[0]}maj7`, `${scaleChords[0]}6`],
+        subdominant: [scaleChords[3], `${scaleChords[3]}maj7`],
+        dominant: [scaleChords[4], `${scaleChords[4]}7`],
+        relatives: [scaleChords[1], scaleChords[5], scaleChords[2]],
+      };
+    }
+    // Lógica para modo menor (natural)
+    const scaleChords = Tonal.Key.minorKey(key).natural.chords;
+    return {
+      tonic: [scaleChords[0], `${scaleChords[0]}7`],
+      subdominant: [scaleChords[3], `${scaleChords[3]}7`],
+      dominant: [scaleChords[4], `${scaleChords[4]}7`], // Acorde menor no modo natural
+      relatives: [scaleChords[2], scaleChords[5], scaleChords[6]],
+    };
+  }, [key, mode]);
+
   // Função para receber mensagens da WebView (para debugging)
   const onWebViewMessage = (event: any) => {
     const message = JSON.parse(event.nativeEvent.data);
@@ -209,34 +238,55 @@ window.ReactNativeWebView.postMessage(JSON.stringify({type: 'log',data: 'chordTo
     <SafeAreaProvider>
       <SafeAreaView style={backgroundStyle}>
         <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-        <View style={styles.topBar}>
-          <Text style={styles.keyText}>[ C ]</Text>
-          <Text style={styles.topBarIcon}>[🔀]</Text>
-          <Text style={styles.topBarIcon}>[🎹]</Text>
-          <Text style={styles.bpmText}>[BPM: 120 ▼]</Text>
+        <View style={styles.topBarContainer}>
+          <View style={styles.topBarRow}>
+            <TouchableOpacity
+              style={styles.controlButton}
+              onPress={() => {
+                // Lógica para abrir um menu de tonalidades (ex: Modal ou Picker)
+                const newKey = key === 'C' ? 'G' : 'C'; // Exemplo simples de troca
+                setKey(newKey);
+                console.log(`Tonalidade alterada para: ${newKey}`);
+              }}>
+              <Text style={styles.controlText}>🎵 Tonalidade: [{key} ▼]</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.controlButton} onPress={() => console.log('Abrir menu de Modo')}>
+              <Text style={styles.controlText}>Modo: [{mode === 'major' ? 'Maior' : 'Menor'} ▼]</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.controlButton}>
+              <Text style={styles.controlText}>Complexidade: [Básico ▼]</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.topBarRow}>
+            <Text style={styles.controlText}>🔊 Volume: [=====------]</Text>
+            <Text style={styles.controlText}>⏱️ Duração: [2s ▼]</Text>
+            <TouchableOpacity style={styles.controlButton}>
+              <Text style={styles.controlText}>🔁 Auto-Progressão: ON</Text>
+            </TouchableOpacity>
+          </View>
         </View>
         <View style={styles.container}>
           <ChordRow
             label="TÔNICA (I)"
-            chords={['C', 'C7', 'C6', 'Cm7', 'C△7']}
+            chords={chordsByKey.tonic}
             color="green"
             onChordPress={playSound}
           />
           <ChordRow
             label="SUBDOMINANTE (IV)"
-            chords={['F', 'F7', 'F△7', 'Fm7']}
+            chords={chordsByKey.subdominant}
             color="blue"
             onChordPress={playSound}
           />
           <ChordRow
             label="DOMINANTE (V)"
-            chords={['G', 'G7']}
+            chords={chordsByKey.dominant}
             color="red"
             onChordPress={playSound}
           />
           <ChordRow
             label="RELATIVAS/CROMÁTICAS"
-            chords={['Dm7', 'Am7', 'Em7', 'A7', 'Eb7']}
+            chords={chordsByKey.relatives}
             color="gold"
             onChordPress={playSound}
           />
@@ -261,20 +311,28 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 10,
   },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  topBarContainer: {
     padding: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#ccc',
+    backgroundColor: '#f8f8f8',
   },
-  keyText: { fontSize: 16, fontWeight: 'bold' },
-  topBarIcon: { fontSize: 16 },
-  bpmText: { fontSize: 16 },
+  topBarRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  controlButton: {
+    // Para tornar o texto clicável
+  },
+  controlText: {
+    fontSize: 14,
+    color: '#333',
+  },
   chordSection: { marginVertical: 15 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 10 },
-  chordRow: { flexDirection: 'row', justifyContent: 'space-around' },
+  chordRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', gap: 10 },
   chordButton: {
     paddingVertical: 15,
     paddingHorizontal: 10,
